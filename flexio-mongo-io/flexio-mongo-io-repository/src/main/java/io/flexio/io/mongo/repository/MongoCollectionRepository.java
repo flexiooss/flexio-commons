@@ -282,10 +282,10 @@ public class MongoCollectionRepository<V, Q> implements Repository<V, Q> {
             collection.insertOne(doc);
             return new ImmutableEntity<>(doc.get("_id").toString(), version, this.toValue(doc));
         } catch (MongoWriteException e) {
-            log.error("Cannot create document", e);
             if (e.getError().getCode() == 11000) {
                 throw new AlreadyExistsException("entity with same id already exists", e);
             }
+            log.error("Cannot create document", e);
             throw new RepositoryException("mongo write error while creating entity", e);
         } catch (MongoException e) {
             throw new RepositoryException("mongo exception while creating entity", e);
