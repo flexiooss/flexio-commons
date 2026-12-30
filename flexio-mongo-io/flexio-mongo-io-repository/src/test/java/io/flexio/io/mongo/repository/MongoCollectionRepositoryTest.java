@@ -1,5 +1,9 @@
 package io.flexio.io.mongo.repository;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.mongodb.client.FindIterable;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.model.Filters;
@@ -20,6 +24,7 @@ import org.junit.Before;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
+import org.slf4j.LoggerFactory;
 
 import java.math.BigInteger;
 import java.util.List;
@@ -148,6 +153,23 @@ public class MongoCollectionRepositoryTest {
         Entity<MongoValue> entity = this.repository.createWithId("toto", MongoValue.builder().name("created").build());
 
         assertThrows(AlreadyExistsException.class, () -> this.repository.createWithId("toto", MongoValue.builder().name("changed").build()));
+    }
+
+    @Test
+    public void givenEntityExists__whenCreatingWithSameId__thenDuplicateIsNotLoggedAsAnError() throws Exception {
+        this.repository.createWithId("toto", MongoValue.builder().name("created").build());
+
+        Logger repositoryLogger = (Logger) LoggerFactory.getLogger(MongoCollectionRepository.class);
+        ListAppender<ILoggingEvent> logs = new ListAppender<>();
+        logs.start();
+        repositoryLogger.addAppender(logs);
+        try {
+            assertThrows(AlreadyExistsException.class, () -> this.repository.createWithId("toto", MongoValue.builder().name("changed").build()));
+        } finally {
+            repositoryLogger.detachAppender(logs);
+        }
+
+        assertThat(logs.list.stream().filter(event -> event.getLevel().isGreaterOrEqual(Level.WARN)).toList(), is(empty()));
     }
 
     @Test
